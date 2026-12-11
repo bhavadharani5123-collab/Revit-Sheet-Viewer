@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+    <AddIn Type="Application">
+        <Name>Sheet_Viewer</Name>
+        <Assembly>Sheet_viewer\Sheet_viewer.dll</Assembly>
+        <AddInId>88550CE2-8F63-4A7C-8205-81E477AB6282</AddInId>
+        <FullClassName>Sheet_viewer.Application.SheetViewerApplication</FullClassName>
+        <VendorId>JSE</VendorId>
+        <VendorDescription>Sheet Viewer</VendorDescription>
+    </AddIn>
+</RevitAddIns>

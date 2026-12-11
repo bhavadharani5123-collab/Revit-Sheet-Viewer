@@ -1,0 +1,436 @@
+<Window
+    x:Class="Sheet_viewer.Views.Sheet_viewerView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:viewModels="clr-namespace:Sheet_viewer.Presentation.ViewModels"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance viewModels:Sheet_viewerViewModel}"
+    Title="Sheet Viewer"
+    Height="640"
+    Width="1050"
+    MinHeight="480"
+    MinWidth="760"
+    WindowStartupLocation="CenterScreen"
+    Background="#F4F6F9"
+    FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisConverter"/>
+
+        <!-- ── Styles ─────────────────────────────────────────────────────── -->
+
+        <Style x:Key="HeaderTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize"   Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#1E293B"/>
+        </Style>
+
+        <Style x:Key="BadgeStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding"      Value="12,5"/>
+            <Setter Property="Margin"       Value="0,0,10,0"/>
+        </Style>
+
+        <!-- Primary button (Scan) -->
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background"       Value="#2563EB"/>
+            <Setter Property="Foreground"       Value="White"/>
+            <Setter Property="FontWeight"       Value="SemiBold"/>
+            <Setter Property="BorderThickness"  Value="0"/>
+            <Setter Property="Padding"          Value="18,9"/>
+            <Setter Property="Cursor"           Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1D4ED8"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#CBD5E1"/>
+                                <Setter Property="Foreground" Value="#94A3B8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Danger button (Remove) -->
+        <Style x:Key="DangerButtonStyle" TargetType="Button"
+               BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#B91C1C"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#CBD5E1"/>
+                                <Setter Property="Foreground" Value="#94A3B8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary button (Select All) -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button"
+               BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Background" Value="#64748B"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#475569"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#CBD5E1"/>
+                                <Setter Property="Foreground" Value="#94A3B8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </Window.Resources>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- Root layout — all rows always visible; only the RESULTS area gets    -->
+    <!-- the loading overlay while IsBusy = true                              -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <Grid>
+        <Grid Margin="16" IsEnabled="{Binding IsNotBusy}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>  <!-- Row 0: Header + Category + Search -->
+                <RowDefinition Height="Auto"/>  <!-- Row 1: Stats badges -->
+                <RowDefinition Height="*"/>     <!-- Row 2: Results area (DataGrid) -->
+                <RowDefinition Height="Auto"/>  <!-- Row 3: Status + action buttons -->
+            </Grid.RowDefinitions>
+
+            <!-- ── Header & Search ─────────────────────────────────────────── -->
+            <Grid Grid.Row="0" Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>  <!-- Title -->
+                    <ColumnDefinition Width="Auto"/>  <!-- Category label + picker -->
+                    <ColumnDefinition Width="*"/>     <!-- Search -->
+                </Grid.ColumnDefinitions>
+
+                <!-- Title -->
+                <TextBlock Grid.Column="0"
+                           Text="SHEET VIEWER"
+                           Style="{StaticResource HeaderTextStyle}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,24,0"/>
+
+                <!-- Category selector (Step 1 — must pick before scanning) -->
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="0,0,24,0">
+                    <TextBlock Text="Category:"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"
+                               FontWeight="SemiBold"
+                               Foreground="#475569"/>
+                    <ComboBox x:Name="CategoryCombo"
+                              Width="170"
+                              Height="28"
+                              ItemsSource="{Binding Categories}"
+                              SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
+                              IsEnabled="{Binding IsNotBusy}"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Search -->
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="Search:"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"
+                               FontWeight="SemiBold"
+                               Foreground="#475569"/>
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Padding="8,5"
+                             MinWidth="200"
+                             VerticalAlignment="Center"
+                             Background="White"
+                             BorderThickness="1"
+                             BorderBrush="#CBD5E1"
+                             ToolTip="Filter the visible duplicate results by name or sheet"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- ── Stats Summary Bar ───────────────────────────────────────── -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                <Border Style="{StaticResource BadgeStyle}" Background="#FEE2E2">
+                    <TextBlock Text="{Binding TotalItems, StringFormat='Duplicate Items: {0}'}"
+                               FontWeight="Bold"
+                               Foreground="#991B1B"/>
+                </Border>
+                <Border Style="{StaticResource BadgeStyle}" Background="#E0E7FF">
+                    <TextBlock Text="{Binding DuplicateGroups, StringFormat='Groups: {0}'}"
+                               FontWeight="SemiBold"
+                               Foreground="#3730A3"/>
+                </Border>
+            </StackPanel>
+
+            <!-- ── DataGrid ────────────────────────────────────────────────── -->
+            <Grid Grid.Row="2">
+                <DataGrid x:Name="ResultsGrid"
+                          ItemsSource="{Binding FilteredItemsView}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="False"
+                          CanUserReorderColumns="True"
+                          CanUserSortColumns="True"
+                          GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#E2E8F0"
+                          RowBackground="White"
+                          AlternatingRowBackground="#F8FAFC"
+                          HeadersVisibility="Column"
+                          BorderThickness="1"
+                          BorderBrush="#CBD5E1"
+                          SelectionMode="Extended"
+                          SelectionUnit="FullRow">
+
+                    <DataGrid.Resources>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="Background"      Value="#F1F5F9"/>
+                            <Setter Property="Foreground"      Value="#334155"/>
+                            <Setter Property="FontWeight"      Value="Bold"/>
+                            <Setter Property="Padding"         Value="10,8"/>
+                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                            <Setter Property="BorderBrush"     Value="#CBD5E1"/>
+                        </Style>
+                        <Style TargetType="DataGridCell">
+                            <Setter Property="Padding"         Value="10,6"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="DataGridCell">
+                                        <Border Padding="{TemplateBinding Padding}"
+                                                Background="{TemplateBinding Background}">
+                                            <ContentPresenter VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </DataGrid.Resources>
+
+                    <DataGrid.Columns>
+                        <!-- Checkbox column -->
+                        <DataGridTemplateColumn Header="" Width="45">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsEnabled="{Binding IsRemovable}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Category / Type -->
+                        <DataGridTextColumn Header="Category"
+                                            Binding="{Binding Category}"
+                                            Width="140"
+                                            IsReadOnly="True"/>
+
+                        <!-- Item name with Status badge -->
+                        <DataGridTemplateColumn Header="Name" Width="*" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#0F172A"
+                                                   VerticalAlignment="Center"/>
+                                        <Border Margin="8,0,0,0"
+                                                Padding="6,2"
+                                                CornerRadius="4"
+                                                VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#EF4444"/> <!-- Default Red -->
+                                                    <Style.Triggers>
+                                                        <!-- ORIGINAL -> Green -->
+                                                        <DataTrigger Binding="{Binding Status}" Value="ORIGINAL">
+                                                            <Setter Property="Background" Value="#22C55E"/>
+                                                        </DataTrigger>
+                                                        <!-- FIX TO CORRECT -> Yellow/Amber -->
+                                                        <DataTrigger Binding="{Binding Status}" Value="FIX TO CORRECT">
+                                                            <Setter Property="Background" Value="#EAB308"/>
+                                                        </DataTrigger>
+                                                        <!-- DUPLICATE -> Red -->
+                                                        <DataTrigger Binding="{Binding Status}" Value="DUPLICATE">
+                                                            <Setter Property="Background" Value="#EF4444"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Status}"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="White"/>
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Placed on Sheet -->
+                        <DataGridTemplateColumn Header="Placed on Sheet"
+                                                Width="240"
+                                                IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding PlacedOnSheet}"
+                                               Foreground="#475569"
+                                               VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Normalized base name -->
+                        <DataGridTextColumn Header="Base Name (Normalized)"
+                                            Binding="{Binding NormalizedBaseName}"
+                                            Width="200"
+                                            IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- Empty-state hint -->
+                <Border Background="#F8FAFC"
+                        BorderBrush="#E2E8F0"
+                        BorderThickness="1"
+                        CornerRadius="4">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsBusy}"    Value="False"/>
+                                        <Condition Binding="{Binding TotalItems}" Value="0"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Foreground="#94A3B8"
+                               FontSize="14"
+                               Text="{Binding StatusMessage}"
+                               TextAlignment="Center"/>
+                </Border>
+            </Grid>
+
+            <!-- ── Bottom Bar ──────────────────────────────────────────────── -->
+            <Grid Grid.Row="3" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Status message -->
+                <TextBlock Grid.Column="0"
+                           Text="{Binding StatusMessage}"
+                           VerticalAlignment="Center"
+                           Foreground="#64748B"
+                           FontStyle="Italic"
+                           TextTrimming="CharacterEllipsis"/>
+
+                <!-- Action buttons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Select All"
+                            Command="{Binding SelectAllCommand}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Margin="0,0,8,0"
+                            ToolTip="Check / uncheck all visible rows"/>
+
+                    <Button Content="Remove Selected"
+                            Width="135"
+                            Height="32"
+                            Command="{Binding RemoveSelectedCommand}"
+                            Style="{StaticResource DangerButtonStyle}"
+                            Margin="0,0,8,0"/>
+
+                    <Button Content="Scan Model"
+                            Width="110"
+                            Height="32"
+                            Command="{Binding ScanCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- Loading overlay (covers the whole window, z-index=100)             -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <Border Panel.ZIndex="100"
+                Background="#CCFFFFFF"
+                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}">
+            <Border Width="360"
+                    Height="150"
+                    Padding="25"
+                    Background="White"
+                    CornerRadius="8"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    BorderThickness="1"
+                    BorderBrush="#CBD5E1">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="15" Color="#000000" Opacity="0.1" ShadowDepth="3"/>
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="{Binding ProgressMessage}"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"/>
+
+                    <ProgressBar Margin="0,18,0,8"
+                                 Height="8"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 IsIndeterminate="{Binding IsProgressIndeterminate}"
+                                 Value="{Binding ProgressValue}"/>
+
+                    <TextBlock Text="{Binding ProgressDetail}"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</Window>
